@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}News{% endblock %}
+{% block content %}
+{% set macro = news.get('macro_view', {}) %}
+<section class="grid kpis">
+  <div class="kpi"><span>Crypto tone</span><strong>{{ "%+.2f"|format(news.get('crypto', 0) or 0) }}</strong></div>
+  <div class="kpi"><span>Macro tone</span><strong>{{ "%+.2f"|format(news.get('macro', 0) or 0) }}</strong></div>
+  <div class="kpi"><span>Geopolitical</span><strong>{{ "%+.2f"|format(news.get('geopolitical', 0) or 0) }}</strong></div>
+  <div class="kpi"><span>Combined</span><strong>{{ "%+.2f"|format((news.get('crypto', 0) or 0) * 0.6 + (news.get('macro', 0) or 0) * 0.25 + (news.get('geopolitical', 0) or 0) * 0.15) }}</strong></div>
+  <div class="kpi"><span>Confidence</span><strong>{{ "%.2f"|format(news.get('confidence', 0) or 0) }}</strong></div>
+  <div class="kpi"><span>Headlines</span><strong>{{ news.get('count', 0) }}</strong></div>
+  <div class="kpi"><span>Fear &amp; greed</span><strong>{{ macro.get('fear_greed', 50) }}</strong></div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Macro view</h2>
+    <dl class="kv">
+      <dt>Risk on/off</dt><dd>{{ "%+.2f"|format(macro.get('risk_on', 0) or 0) }}</dd>
+      <dt>DXY trend</dt><dd>{{ "%+.2f"|format(macro.get('dxy_trend', 0) or 0) }}</dd>
+      <dt>US10Y trend</dt><dd>{{ "%+.2f"|format(macro.get('yields_trend', 0) or 0) }}</dd>
+      <dt>Fear &amp; greed</dt><dd>{{ macro.get('fear_greed', 50) }}</dd>
+      <dt>BTC dominance</dt><dd>{{ macro.get('btc_dominance', 0) }}</dd>
+    </dl>
+    {% if macro.get('warnings') %}
+      <h3>Warnings</h3>
+      <ul class="feed">{% for w in macro.get('warnings') %}<li class="warn">{{ w }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>How news is used</h2>
+    <p class="muted">News is an overlay with a capped weight. It can veto or trim a trade and
+      trigger a shock exit, but it can never open a position by itself. Headlines are
+      scored by source trust, recency and keyword polarity.</p>
+    {% if news.get('warnings') %}
+      <h3>Feed warnings</h3>
+      <ul class="feed">{% for w in news.get('warnings') %}<li class="muted small">{{ w }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Top headlines</h2>
+  {% set headlines = news.get('headlines', []) %}
+  {% if headlines %}
+  <ul class="feed">
+    {% for h in headlines %}
+    <li>
+      <span class="pill {{ 'good' if (h.get('score', 0) or 0) > 0.15 else ('bad' if (h.get('score', 0) or 0) < -0.15 else '') }}">{{ "%+.2f"|format(h.get('score', 0) or 0) }}</span>
+      <span class="muted small">{{ h.get('category') }} · {{ h.get('source') }}</span>
+      <div>
+        {% if h.get('url') %}<a href="{{ h.get('url') }}" target="_blank" rel="noopener noreferrer">{{ h.get('title') }}</a>
+        {% else %}{{ h.get('title') }}{% endif %}
+      </div>
+      <div class="muted small">{{ (h.get('matched') or [])|join(', ') }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No headlines cached. The engine refreshes news every {{ 10 }} minutes when online.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.server.example
+futures_state
+futures_logs
+__pycache__
+*.py[cod]
+.venv
+venv
+tests

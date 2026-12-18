@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Runtime risk overrides</h2>
+  <p class="muted">These values are written to <code>futures_state/overrides.json</code> and applied by
+    the engine on its next loop. Strategy weight changes, leverage mode and API credentials
+    are intentionally not editable from the browser.</p>
+  <form id="riskform" class="grid two">
+    <label>Risk per trade (%)
+      <input name="risk.risk_per_trade_pct" type="number" step="0.01" min="0.01" max="100"
+             value="{{ overrides.get('risk.risk_per_trade_pct', risk.get('risk_per_trade_pct')) }}">
+    </label>
+    <label>Max positions
+      <input name="risk.max_positions" type="number" step="1" min="1" max="20"
+             value="{{ overrides.get('risk.max_positions', risk.get('max_positions')) }}">
+    </label>
+    <label>Max margin (%)
+      <input name="risk.max_margin_pct" type="number" step="1" min="1" max="100"
+             value="{{ overrides.get('risk.max_margin_pct', risk.get('max_margin_pct')) }}">
+    </label>
+    <label>Max exposure (%)
+      <input name="risk.max_exposure_pct" type="number" step="1" min="1" max="1000"
+             value="{{ overrides.get('risk.max_exposure_pct', risk.get('max_exposure_pct')) }}">
+    </label>
+    <label>Daily loss limit (%)
+      <input name="risk.daily_loss_limit_pct" type="number" step="0.1" min="0.1" max="100"
+             value="{{ overrides.get('risk.daily_loss_limit_pct', risk.get('daily_loss_limit_pct')) }}">
+    </label>
+    <label>Max drawdown (%)
+      <input name="risk.max_drawdown_pct" type="number" step="0.1" min="0.1" max="100"
+             value="{{ overrides.get('risk.max_drawdown_pct', risk.get('max_drawdown_pct')) }}">
+    </label>
+    <label>Consecutive loss limit
+      <input name="risk.consecutive_loss_limit" type="number" step="1" min="1" max="50"
+             value="{{ overrides.get('risk.consecutive_loss_limit', risk.get('consecutive_loss_limit')) }}">
+    </label>
+    <label>Trades per day
+      <input name="risk.max_trades_per_day" type="number" step="1" min="0" max="2147483647"
+             value="{{ overrides.get('risk.max_trades_per_day', risk.get('max_trades_per_day')) }}">
+      <small>Set 0 for no daily trade-count limit.</small>
+    </label>
+    <label>Entry score threshold (0..1)
+      <input name="strategy.entry_score" type="number" step="0.01" min="0" max="1"
+             value="{{ overrides.get('strategy.entry_score', strategy.get('entry_score')) }}">
+    </label>
+    <label>Minimum reward:risk
+      <input name="strategy.min_reward_risk" type="number" step="0.1" min="1" max="10"
+             value="{{ overrides.get('strategy.min_reward_risk', strategy.get('min_reward_risk')) }}">
+    </label>
+    <div class="buttons">
+      <button type="submit">Save overrides</button>
+    </div>
+  </form>
+  <p id="risksaved" class="muted"></p>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Read-only configuration</h2>
+    <dl class="kv">
+      <dt>Mode</dt><dd>{{ state.get('mode', '—') }}</dd>
+      <dt>Leverage mode</dt><dd>{{ risk.get('leverage_mode', '—') }}</dd>
+      <dt>Margin mode</dt><dd>isolated</dd>
+      <dt>Long / short</dt><dd>{{ 'on' if risk.get('allow_long') else 'off' }} / {{ 'on' if risk.get('allow_short') else 'off' }}</dd>
+      <dt>Primary timeframe</dt><dd>{{ state.get('engine', {}).get('primary', 'Min5') }}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Safety</h2>
+    <ul class="feed">
+      <li>API keys live only in environment variables and are never sent to the browser.</li>
+      <li>The kill switch flattens positions through the engine; the dashboard only requests it.</li>
+      <li>Live mode requires <code>LIVE_TRADING_CONFIRM=YES</code> and keys with trade (never withdraw) permission.</li>
+      <li>Every order is confirmed against MEXC by <code>externalOid</code> before it is booked.</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

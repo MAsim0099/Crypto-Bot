@@ -1,0 +1,16 @@
+services:
+  futures-bot:
+    build: .
+    profiles: ["live"]
+    init: true
+    restart: unless-stopped
+    env_file:
+      - .env.server
+    command: ["python", "run_futures.py", "live", "--yes-i-understand"]
+    volumes:
+      - futures_state:/app/futures_state
+      - futures_logs:/app/futures_logs
+
+volumes:
+  futures_state:
+  futures_logs:

@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+
+{% set pf = state.get('portfolio', {}) %}
+{% set ctl = state.get('control', {}) %}
+{% set engine = state.get('engine', {}) %}
+{% set stats = state.get('stats', {}) %}
+{% set risk = state.get('risk', {}) %}
+{% set online = state and state.get('ts') %}
+
+{% if not online %}
+<section class="card warn">
+  <h2>Engine is not running</h2>
+  <p>No <code>live_state.json</code> has been published yet. Start the engine with
+     <code>python run_futures.py live --yes-i-understand</code> after the keys and
+     <code>LIVE_TRADING_CONFIRM=YES</code> are in place.</p>
+</section>
+{% endif %}
+
+<section class="card statusline">
+  <div>
+    <span class="pill {{ 'good' if ctl.get('running') and not ctl.get('paused') else 'bad' }}">
+      {{ 'RUNNING' if ctl.get('running') and not ctl.get('paused') else ('PAUSED' if ctl.get('paused') else 'STOPPED') }}
+    </span>
+    {% if ctl.get('kill_switch') %}<span class="pill bad">KILL SWITCH</span>{% endif %}
+    {% if ctl.get('flatten_requested') %}<span class="pill bad">FLATTEN QUEUED</span>{% endif %}
+    {% if state.get('mode') %}<span class="pill">{{ state.get('mode')|upper }}</span>{% endif %}
+    <span class="muted">reason: {{ ctl.get('reason') or '—' }}</span>
+  </div>
+  <div class="buttons">
+    <button data-action="pause">Pause</button>
+    <button data-action="resume">Resume</button>
+    <button data-action="flatten">Flatten</button>
+    <button class="danger" data-action="kill">Emergency shutdown</button>
+    <button data-action="clear_kill">Clear kill</button>
+  </div>
+</section>
+
+<section class="grid kpis">
+  <div class="kpi"><span>Equity</span><strong>{{ "%.4f"|format(pf.get('equity', 0)) }}</strong><small>USDT</small></div>
+  <div class="kpi"><span>Available</span><strong>{{ "%.4f"|format(pf.get('available', 0)) }}</strong><small>USDT</small></div>
+  <div class="kpi {{ 'goodtext' if pf.get('realized_today', 0) >= 0 else 'badtext' }}">
+    <span>Day PnL</span><strong>{{ "%+.4f"|format(pf.get('realized_today', 0)) }}</strong><small>{{ pf.get('trades_today', 0) }} trades</small>
+  </div>
+  <div class="kpi"><span>Drawdown</span><strong>{{ "%.2f"|format(pf.get('drawdown_pct', 0)) }}%</strong><small>peak {{ "%.4f"|format(pf.get('peak_equity', 0)) }}</small></div>
+  <div class="kpi"><span>Open positions</span><strong>{{ pf.get('open_positions', 0) }}</strong><small>max {{ risk.get('max_positions', '—') }}</small></div>
+  <div class="kpi"><span>Exposure</span><strong>{{ "%.2f"|format(pf.get('exposure', 0)) }}</strong><small>USDT notional</small></div>
+  <div class="kpi"><span>Loops</span><strong>{{ state.get('loops', 0) }}</strong><small>uptime {{ state.get('uptime_seconds', 0) }}s</small></div>
+  <div class="kpi"><span>Contracts</span><strong>{{ engine.get('contracts', 0) }}</strong><small>deep {{ engine.get('deep_symbols', 0) }}</small></div>
+</section>
+
+<section class="card">
+  <h2>Positions</h2>
+  {% set positions = state.get('positions', []) %}
+  {% if positions %}
+  <div class="tablewrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Symbol</th><th>Side</th><th>Vol</th><th>Entry</th><th>Mark</th>
+        <th>uPnL</th><th>R</th><th>Lev</th><th>Margin</th>
+        <th>Stop</th><th>Target</th><th>Liq</th><th>Liq dist</th><th>Strategy</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for p in positions %}
+      <tr>
+        <td><strong>{{ p.get('symbol') }}</strong></td>
+        <td><span class="pill {{ 'good' if p.get('side') == 'LONG' else 'bad' }}">{{ p.get('side') }}</span></td>
+        <td>{{ p.get('vol') }}</td>
+        <td>{{ "%.6g"|format(p.get('entry_price', 0)) }}</td>
+        <td>{{ "%.6g"|format(p.get('mark', 0)) }}</td>
+        <td class="{{ 'goodtext' if p.get('unrealized', 0) >= 0 else 'badtext' }}">{{ "%+.4f"|format(p.get('unrealized', 0)) }}</td>
+        <td>{{ "%+.2f"|format(p.get('r_multiple', 0)) }}</td>
+        <td>{{ p.get('leverage') }}x</td>
+        <td>{{ "%.4f"|format(p.get('margin', 0)) }}</td>
+        <td>{{ "%.6g"|format(p.get('stop', 0)) }}</td>
+        <td>{{ "%.6g"|format(p.get('take_profit', 0)) }}</td>
+        <td>{{ "%.6g"|format(p.get('liquidation_price', 0)) }}</td>
+        <td>{{ "%.2f"|format(p.get('liquidation_distance_pct', 0)) }}%</td>
+        <td>{{ p.get('strategy') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Flat. The bot only enters when a full setup survives the risk gate.</p>
+  {% endif %}
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Risk configuration (effective)</h2>
+    <dl class="kv">
+      <dt>Risk per trade</dt><dd>{{ risk.get('risk_per_trade_pct', '—') }}%</dd>
+      <dt>Daily loss limit</dt><dd>{{ risk.get('daily_loss_limit_pct', '—') }}%</dd>
+      <dt>Max drawdown</dt><dd>{{ risk.get('max_drawdown_pct', '—') }}%</dd>
+      <dt>Consecutive losses</dt><dd>{{ risk.get('consecutive_loss_limit', '—') }}</dd>
+      <dt>Max exposure</dt><dd>{{ risk.get('max_exposure_pct', '—') }}%</dd>
+      <dt>Max margin</dt><dd>{{ risk.get('max_margin_pct', '—') }}%</dd>
+      <dt>Leverage mode</dt><dd>{{ risk.get('leverage_mode', '—') }}</dd>
+      <dt>Long / short</dt><dd>{{ 'on' if risk.get('allow_long') else 'off' }} / {{ 'on' if risk.get('allow_short') else 'off' }}</dd>
+    </dl>
+    <h3>Performance</h3>
+    <dl class="kv">
+      <dt>Trades</dt><dd>{{ stats.get('trades', 0) }}</dd>
+      <dt>Win rate</dt><dd>{{ "%.1f"|format(stats.get('win_rate', 0)) }}%</dd>
+      <dt>Profit factor</dt><dd>{{ "%.2f"|format(stats.get('profit_factor', 0)) }}</dd>
+      <dt>Net PnL</dt><dd class="{{ 'goodtext' if stats.get('net_pnl', 0) >= 0 else 'badtext' }}">{{ "%+.4f"|format(stats.get('net_pnl', 0)) }}</dd>
+      <dt>Fees / funding</dt><dd>{{ "%.4f"|format(stats.get('fees', 0)) }} / {{ "%.4f"|format(stats.get('funding', 0)) }}</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>Latest decisions</h2>
+    {% if decisions %}
+      <ul class="feed">
+      {% for d in decisions[:10] %}
+        <li>
+          <span class="pill {{ 'good' if d.get('action', '').startswith('ENTER') else '' }}">{{ d.get('action') }}</span>
+          <strong>{{ d.get('symbol') }}</strong>
+          <span class="muted">{{ d.get('strategy') or '' }} score {{ "%.2f"|format(d.get('score', 0)) }}</span>
+          <div class="muted small">{{ (d.get('reasons') or [])[:3]|join(' · ') }}</div>
+        </li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No decisions recorded yet.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Scanner ranking <small class="muted">(latest scan)</small></h2>
+  {% if scans %}
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>#</th><th>Symbol</th><th>Score</th><th>Price</th><th>24h volume</th><th>Open interest</th><th>Spread</th><th>Range</th><th>Funding</th><th>Why</th></tr></thead>
+    <tbody>
+    {% for s in scans %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ s.get('symbol') }}</strong></td>
+        <td>{{ "%.3f"|format(s.get('score', 0)) }}</td>
+        <td>{{ "%.6g"|format(s.get('price', 0)) }}</td>
+        <td>${{ "%.1f"|format((s.get('volume24', 0) or 0) / 1000000) }}m</td>
+        <td>${{ "%.1f"|format((s.get('open_interest', 0) or 0) / 1000000) }}m</td>
+        <td>{{ "%.1f"|format(s.get('spread_bps', 0)) }}bps</td>
+        <td>{{ "%.1f"|format(s.get('range_pct', 0)) }}%</td>
+        <td>{{ "%+.3f"|format((s.get('funding_rate', 0) or 0) * 100) }}%</td>
+        <td class="muted small">{{ (s.get('reasons') or [])|join(', ') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No scan published yet.</p>
+  {% endif %}
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Recent trades</h2>
+    {% if trades %}
+    <table>
+      <thead><tr><th>Symbol</th><th>Side</th><th>PnL</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% for t in trades[:10] %}
+        <tr>
+          <td>{{ t.get('symbol') }}</td>
+          <td>{{ t.get('side') }}</td>
+          <td class="{{ 'goodtext' if (t.get('pnl', 0) or 0) >= 0 else 'badtext' }}">{{ "%+.4f"|format(t.get('pnl', 0) or 0) }}</td>
+          <td class="muted small">{{ t.get('reason') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No closed trades yet.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Engine events</h2>
+    {% if events %}
+      <ul class="feed">
+      {% for e in events[:12] %}
+        <li>
+          <span class="pill {{ 'bad' if e.get('level') == 'ERROR' else ('warn' if e.get('level') == 'WARNING' else '') }}">{{ e.get('level') }}</span>
+          <span class="muted small">{{ e.get('kind') }}</span>
+          {{ e.get('message') }}
+        </li>
+      {% endfor %}
+      </ul>
+    {% else %}<p class="muted">No events yet.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

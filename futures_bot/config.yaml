@@ -1,0 +1,205 @@
+# MEXC USDT-M futures bot configuration.
+#
+# Every value here overrides the safe defaults in futures_bot/config.py.
+# Keep risk_per_trade_pct * max_positions small: with a 1 USDT wallet a single
+# losing trade can otherwise end the account.
+#
+# Secrets are NOT stored here. Put them in .env (see .env.example).
+
+mode: live                   # live | backtest ; live is the only forward-trading mode
+
+exchange:
+  name: mexc_futures
+  base_url: https://contract.mexc.com
+  ws_url: wss://contract.mexc.com/edge
+  quote_asset: USDT
+  settle_coin: USDT
+  recv_window: 5000
+  timeout: 15
+  rate_limit_per_sec: 8
+  fill_timeout_sec: 12       # how long to chase an order before cancelling the remainder
+  max_retries: 2
+  position_mode: hedge       # hedge (long+short independently) | oneway
+  order_type: ioc            # ioc (limit, immediate-or-cancel) | market
+  exit_slippage_bps: 100     # close-order price collar (1%): fills at the book instead of IOC_CANCEL
+  exit_retry_slippage_bps: 300 # immediate retry collar if an IOC exit is cancelled with zero fill (code 18)
+  manage_position_mode: true # let the broker switch hedge/one-way if it can
+  # Exchange-side disaster stop backs up the tighter in-process trailing stop.
+  attach_stop_loss: true
+  disaster_stop_mult: 1.5    # wider than the managed stop; active if the process dies
+
+market:
+  quote: USDT
+  scan_all: true
+  # Tokenised equities/metals/indices/FX gap outside exchange hours.
+  exclude_base_keywords: [STOCK, XAU, XAG, XPT, XPD, OIL, WTI, BRENT, SPX, NDX, DJI, KORU, EUR, GBP, JPY, CNH]
+  exclude_symbols: []
+  min_volume_24h_usdt: 2000000
+  min_open_interest_usdt: 150000
+  max_spread_bps: 12
+  min_atr_pct: 0.12
+  max_atr_pct: 9.0
+  min_price: 0.0
+  top_n: 60                  # shortlist after ranking
+  deep_n: 24                 # analysed with full context each scan
+  candle_limit: 400
+  primary_interval: Min5
+  htf_interval: Min15
+  fast_interval: Min1
+  loop_seconds: 3
+  scan_every_seconds: 45
+  kline_cache_seconds: 2
+  max_contracts: 0           # 0 = every eligible contract
+
+strategy:
+  entry_score: 0.42          # baseline composite threshold; risk-off/backtest vetoes still apply
+  min_agent_confidence: 0.65
+  min_history_bars: 120
+  min_reward_risk: 1.7
+  atr_stop_mult: 1.8
+  min_stop_pct: 0.30
+  max_stop_pct: 1.30
+  take_profit_r: 1.8
+  trailing_atr_mult: 1.5
+  trail_after_r: 0.75
+  breakeven_after_r: 0.75
+  profit_lock_min_r: 1.0
+  profit_lock_giveback: 0.35
+  trailing_take_profit: true
+  target_trail_after_r: 1.0
+  max_hold_bars: 144
+  allow_long: true
+  allow_short: true
+  # Historical live results were 0/7 for liquidity_sweep LONG and 0/3 for
+  # trend_pullback SHORT. Keep these blocked until better out-of-sample results.
+  disabled_strategy_sides: [liquidity_sweep:LONG, trend_pullback:SHORT]
+  conflict_penalty: 0.12
+  news_veto_threshold: -0.55
+  news_shock_exit: true
+  # partial takes are OFF by default: with a tiny wallet one contract is often
+  # the whole position, so a trim would close it entirely.
+  partial_take_r: 0.0
+  partial_take_pct: 0.0
+
+risk:
+  risk_per_trade_pct: 0.5    # smaller stop risk; losses remain possible
+  max_positions: 10
+  max_exposure_pct: 250.0    # aggregate notional / equity
+  max_margin_pct: 30.0
+  daily_loss_limit_pct: 20.0
+  max_drawdown_pct: 70.0
+  consecutive_loss_limit: 3  # consecutive losses pause entries until next UTC day
+  same_setup_loss_limit: 1  # block the same symbol+strategy+side after one stop-out today
+  cooldown_minutes_after_loss: 30
+  cooldown_minutes_after_exit: 1
+  max_trades_per_day: 0          # 0 = unlimited
+  leverage_mode: max         # highest liquidation-safe leverage, up to the contract maximum
+  fixed_leverage: 3
+  leverage_cap: 5
+  margin_mode: cross
+  liquidation_buffer: 0.45   # stop must be at most 55% of the way to liquidation
+  min_liquidation_distance_pct: 0.75
+  min_contract_risk_tolerance: 1.25  # reject exchange-minimum sizing that materially exceeds intended risk
+  slippage_bps: 3
+  fee_pct_fallback: 0.02
+  min_fee_multiple: 2.2      # expected profit must clear 2.2x round-trip costs
+  max_funding_rate: 0.003
+  max_positions_per_base: 1
+  max_symbol_exposure_pct: 250.0
+  allow_opposite_positions: false
+  min_free_margin_pct: 35.0
+
+news:
+  enabled: true
+  refresh_minutes: 10
+  max_age_hours: 12
+  feeds:
+    - https://www.coindesk.com/arc/outboundfeeds/rss/
+    - https://cointelegraph.com/rss
+    - https://decrypt.co/feed
+    - https://cryptoslate.com/feed/
+    - https://news.google.com/rss/search?q=crypto+market+when:1d&hl=en-US&gl=US&ceid=US:en
+  macro_feeds:
+    - https://www.federalreserve.gov/feeds/press_all.xml
+    - https://feeds.bbci.co.uk/news/world/rss.xml
+    - https://www.aljazeera.com/xml/rss/all.xml
+    - https://news.google.com/rss/search?q=geopolitics+markets+when:1d&hl=en-US&gl=US&ceid=US:en
+  fear_greed_url: https://api.alternative.me/fng/?limit=1
+  dxy_url: https://stooq.com/q/d/l/?s=dx.f&i=d
+  yields_url: https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10
+  risk_off_threshold: -0.45
+  risk_on_threshold: 0.30
+  max_headlines: 120
+  timeout_seconds: 12
+
+agents:
+  min_confidence: 0.52
+  weights:
+    technical: 0.28
+    structure: 0.22
+    futures: 0.14
+    whale: 0.12
+    news: 0.10
+    sentiment: 0.06
+    fundamental: 0.08
+  news_weight_cap: 0.18
+  stale_data_penalty: 0.25
+  require_structure_alignment: true
+
+dashboard:
+  host: 127.0.0.1
+  port: 8080
+  refresh_seconds: 3
+  debug: false
+
+telegram:
+  enabled: false             # set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID and true
+  notify_entries: true
+  notify_exits: true
+  notify_errors: true
+  notify_risk: true
+  notify_daily: true
+
+engine:
+  state_dir: futures_state
+  db_path: futures_state/futures.db
+  log_dir: futures_logs
+  log_level: INFO
+  control_path: futures_state/control.json
+  reconcile_seconds: 10
+  status_every_loops: 20
+  starting_balance: 1.0
+  equity_record_seconds: 60
+
+backtest:
+  days: 30
+  balance: 1.0
+  interval: Min5
+  fee_pct: 0.02
+  slippage_bps: 3
+  funding_rate: 0.0001
+  funding_hours: 8
+  walk_forward_splits: 3
+
+backtest_gate:
+  enabled: true
+  bars: 8640                 # up to 30 days of Min5 candles before entry
+  cache_minutes: 10          # cache per-symbol backtest result to avoid re-running every scan
+  min_trades: 25              # reject small overall samples
+  min_win_rate: 40.0
+  min_profit_factor: 1.00       # profitable means PF > 1; dynamic sample/quality adjustment applies
+  dynamic_profit_factor: true
+  min_dynamic_profit_factor: 1.00 # hard floor; net PnL must also be positive
+  pf_sample_target_trades: 30
+  pf_sample_penalty: 0.20
+  pf_quality_discount: 0.20
+  pf_score_target: 0.75
+  pf_confidence_target: 0.80
+  min_strategy_trades: 12
+  min_strategy_win_rate: 40.0
+  require_sample: true
+  side_check: true
+  min_side_trades: 12
+  min_side_win_rate: 40.0
+  min_strategy_side_trades: 8
+  min_strategy_side_win_rate: 40.0

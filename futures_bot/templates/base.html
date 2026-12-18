@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Futures Bot{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% set state = state|default({}) %}
+{% set stamp = stamp|default('') %}
+<header class="topbar">
+  <div class="brand">
+    <span class="dot {{ 'live' if state.get('mode') == 'live' else '' }}"></span>
+    MEXC Futures <strong>{{ state.get('mode', 'offline') }}</strong>
+  </div>
+  <nav>
+    <a href="{{ url_for('index') }}">Overview</a>
+    <a href="{{ url_for('trades_page') }}">Trades</a>
+    <a href="{{ url_for('news_page') }}">News</a>
+    <a href="{{ url_for('settings_page') }}">Settings</a>
+  </nav>
+  <div class="stamp">{{ stamp or '' }}</div>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+  local dashboard &middot; no keys displayed &middot; control writes are filesystem-only
+</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

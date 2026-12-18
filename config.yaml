@@ -1,0 +1,169 @@
+# =============================================================================
+#  Crypto Bot - configuration
+#  Everything the bot does is controlled from this file.
+# =============================================================================
+
+# paper  = simulated fills, real market data, no money at risk  (START HERE)
+# live   = real orders on MEXC (requires .env keys + LIVE_TRADING_CONFIRM=YES)
+mode: paper
+
+exchange:
+  name: mexc
+  base_url: https://api.mexc.com
+  quote_asset: USDT
+  recv_window: 5000
+  rate_limit_per_sec: 8
+  request_timeout: 15
+
+wallet:
+  # Starting balance for paper trading, in quote asset (USDT).
+  starting_balance: 1.0
+
+market:
+  interval: 4h              # decision candle. 4h had the best fee-adjusted
+                            # results; 15m/60m trade more but bleed fees in a
+                            # falling market. 1m is dominated by costs.
+  candle_limit: 300         # history per decision (max 1000 = 50 days at 4h)
+  loop_seconds: 60          # how often the engine wakes up (stops/TPs checked live)
+  # Symbols the bot is allowed to trade. Keep majors: tighter spreads, less slippage.
+  symbols:
+    - BTCUSDT
+    - ETHUSDT
+    - SOLUSDT
+    - BNBUSDT
+    - XRPUSDT
+    - DOGEUSDT
+    - ADAUSDT
+    - AVAXUSDT
+    - LINKUSDT
+    - LTCUSDT
+  # Auto-discovery: if enabled, the bot adds the highest-volume USDT pairs
+  # from the 24h ticker to the watchlist (up to scan_top_n total symbols).
+  auto_scan: true
+  scan_top_n: 12
+  min_quote_volume_24h: 5000000   # ignore thin markets
+
+strategy:
+  # A trade opens when the blended conviction score crosses these thresholds.
+  # Score is in [-1, +1]. 0.35 means "moderately strong agreement".
+  entry_score: 0.35
+  # Close a long when conviction collapses to this level (trend is gone).
+  exit_score: -0.10
+  # Spot trading cannot short. Set true only if you know your account supports it.
+  allow_short: false
+  # Minimum bars of history required before any decision is made.
+  warmup_bars: 210
+  # Higher timeframe filter: aggregate this many decision bars into one.
+  # 8 x 5m = 40m, 8 x 15m = 2h. Longs against a falling HTF are vetoed.
+  htf_factor: 8
+
+  # Weight of each strategy school. Higher = more influence on the vote.
+  weights:
+    htf: 1.20
+    trend: 1.00
+    momentum: 0.90
+    mean_reversion: 0.70
+    breakout: 0.90
+    volume: 0.60
+    sentiment: 0.55
+
+  # Weights are re-tuned per market regime. This is how the bot "reads the tape"
+  # and behaves like a discretionary trader instead of one fixed rule.
+  regime_weights:
+    trend_up:
+      trend: 1.40
+      momentum: 1.10
+      mean_reversion: 0.25
+      breakout: 1.00
+      volume: 0.60
+      sentiment: 0.50
+    trend_down:
+      trend: 1.40
+      momentum: 1.10
+      mean_reversion: 0.25
+      breakout: 1.00
+      volume: 0.60
+      sentiment: 0.50
+    range:
+      trend: 0.45
+      momentum: 0.70
+      mean_reversion: 1.50
+      breakout: 0.35
+      volume: 0.60
+      sentiment: 0.40
+    high_vol:
+      trend: 0.80
+      momentum: 0.80
+      mean_reversion: 0.60
+      breakout: 0.70
+      volume: 0.80
+      sentiment: 0.90
+    neutral:
+      trend: 1.00
+      momentum: 0.90
+      mean_reversion: 0.70
+      breakout: 0.90
+      volume: 0.60
+      sentiment: 0.55
+
+  # Extra conviction required to trade in a high-volatility regime.
+  high_vol_score_penalty: 0.12
+
+risk:
+  risk_per_trade_pct: 1.5        # % of equity risked between entry and stop
+  max_positions: 3               # never hold more than this at once
+  max_exposure_pct: 85           # max % of equity deployed
+  max_position_pct: 40           # max % of equity in a single coin
+  daily_loss_limit_pct: 5.0      # halt new entries for the day after this loss
+  daily_profit_target_pct: 0.0   # 0 = disabled
+  max_trades_per_day: 30         # anti-overtrading guard
+  cooldown_minutes_after_loss: 15
+  cooldown_minutes_after_exit: 5
+
+  atr_stop_mult: 2.0             # initial stop distance = 2 x ATR
+  take_profit_r: [1.0, 2.5, 4.0] # close pieces at 1R, 2.5R, 4R
+  partial_exit_pct: [0.5, 0.3]   # 50% at 1R, 30% at 2.5R, rest runs
+  breakeven_after_r: 1.0         # after +1R move stop to entry (never lose a winner)
+  trail_atr_mult: 3.0            # chandelier trail distance
+  trail_after_r: 1.0             # start trailing after +1R
+  profit_lock_giveback_pct: 50   # exit if a big winner gives back half of peak R
+  profit_lock_min_r: 2.0         # ...but only once the trade reached +2R
+  max_hold_bars: 288             # time stop: close stalled trades (24h on 5m)
+  time_stop_min_r: 0.3           # ...only if the trade has not reached +0.3R
+
+  min_notional: 0.1              # bot's own floor; live mode also enforces the
+                                 # exchange minimum (1 USDT on MEXC) at order time
+  fee_pct: 0.1                   # taker fee per side (MEXC spot, no MX discount)
+  slippage_bps: 5                # assumed slippage on market orders
+  # Reject a trade unless 1R (the first target) is at least this multiple of
+  # round-trip costs (2 fees + 2 slippages). Raise it to trade less, but better.
+  min_edge_multiple: 1.0
+  qty_decimals: 8
+
+news:
+  enabled: true
+  refresh_minutes: 15
+  max_age_hours: 12
+  risk_off_threshold: -0.40      # below this: block new entries, protect open trades
+  risk_on_threshold: 0.30
+  # Public RSS feeds. No API key needed.
+  feeds:
+    - https://www.coindesk.com/arc/outboundfeeds/rss/
+    - https://cointelegraph.com/rss
+    - https://decrypt.co/feed
+    - https://cryptoslate.com/feed/
+    - https://news.google.com/rss/search?q=crypto+market+when:1d&hl=en-US&gl=US&ceid=US:en
+
+engine:
+  state_dir: state
+  log_dir: logs
+  log_level: INFO
+  # Print a compact status line every N loops.
+  status_every_loops: 1
+
+backtest:
+  interval: 4h
+  days: 180
+  starting_balance: 100.0
+  fee_pct: 0.1
+  slippage_bps: 5

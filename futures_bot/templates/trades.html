@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Trades{% endblock %}
+{% block content %}
+{% set stats = stats|default({}) %}
+<section class="grid kpis">
+  <div class="kpi"><span>Trades</span><strong>{{ stats.get('trades', 0) }}</strong></div>
+  <div class="kpi"><span>Win rate</span><strong>{{ "%.1f"|format(stats.get('win_rate', 0)) }}%</strong></div>
+  <div class="kpi"><span>Profit factor</span><strong>{{ "%.2f"|format(stats.get('profit_factor', 0)) }}</strong></div>
+  <div class="kpi"><span>Net PnL</span><strong class="{{ 'goodtext' if stats.get('net_pnl', 0) >= 0 else 'badtext' }}">{{ "%+.4f"|format(stats.get('net_pnl', 0)) }}</strong></div>
+  <div class="kpi"><span>Wins / losses</span><strong>{{ stats.get('wins', 0) }} / {{ stats.get('losses', 0) }}</strong></div>
+  <div class="kpi"><span>Fees</span><strong>{{ "%.4f"|format(stats.get('fees', 0)) }}</strong></div>
+  <div class="kpi"><span>Funding</span><strong>{{ "%.4f"|format(stats.get('funding', 0)) }}</strong></div>
+</section>
+
+<section class="card">
+  <h2>Trade history</h2>
+  {% if trades %}
+  <div class="tablewrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Closed (UTC)</th><th>Symbol</th><th>Side</th><th>Strategy</th>
+        <th>Vol</th><th>Entry</th><th>Exit</th><th>PnL</th><th>PnL %</th>
+        <th>Fees</th><th>Funding</th><th>Lev</th><th>Reason</th><th>Mode</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for t in trades %}
+      <tr>
+        <td class="muted small">{{ t.get('ts')|int|string }}</td>
+        <td><strong>{{ t.get('symbol') }}</strong></td>
+        <td><span class="pill {{ 'good' if t.get('side') == 'LONG' else 'bad' }}">{{ t.get('side') }}</span></td>
+        <td class="muted small">{{ t.get('strategy') }}</td>
+        <td>{{ t.get('vol') }}</td>
+        <td>{{ "%.6g"|format(t.get('entry_price', 0) or 0) }}</td>
+        <td>{{ "%.6g"|format(t.get('exit_price', 0) or 0) }}</td>
+        <td class="{{ 'goodtext' if (t.get('pnl', 0) or 0) >= 0 else 'badtext' }}">{{ "%+.4f"|format(t.get('pnl', 0) or 0) }}</td>
+        <td>{{ "%+.1f"|format(t.get('pnl_pct', 0) or 0) }}%</td>
+        <td>{{ "%.4f"|format(t.get('fees', 0) or 0) }}</td>
+        <td>{{ "%.4f"|format(t.get('funding', 0) or 0) }}</td>
+        <td>{{ t.get('leverage') }}x</td>
+        <td class="muted small">{{ t.get('reason') }}</td>
+        <td class="muted small">{{ t.get('mode') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No trades recorded. The bot may simply not have found a trade that survives risk.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>By strategy</h2>
+  {% if by_strategy %}
+  <table>
+    <thead><tr><th>Strategy</th><th>Trades</th><th>Wins</th><th>Net PnL</th><th>Fees</th></tr></thead>
+    <tbody>
+    {% for s in by_strategy %}
+      <tr>
+        <td>{{ s.get('strategy') or 'unknown' }}</td>
+        <td>{{ s.get('trades', 0) }}</td>
+        <td>{{ s.get('wins', 0) }}</td>
+        <td class="{{ 'goodtext' if (s.get('net_pnl', 0) or 0) >= 0 else 'badtext' }}">{{ "%+.4f"|format(s.get('net_pnl', 0) or 0) }}</td>
+        <td>{{ "%.4f"|format(s.get('fees', 0) or 0) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No per-strategy history yet.</p>{% endif %}
+</section>
+{% endblock %}
